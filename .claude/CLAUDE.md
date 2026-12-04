@@ -32,13 +32,21 @@ needs on top of that.
 
 ## Test gotchas
 
-- Do not run the tests as root. Root ignores the unreadable-folder
-  permissions several tests set up, and as root the runner picks the
-  overlay backend. These fail as root and pass as an ordinary user: `cmd/agentbus` TestAPILink,
-  TestTurnFolders, TestMoveCopiesIn; `isolation` TestLazyBaseDiffAndApply
-  (overlay); `api` TestAskedAgentReadsTheAskersChanges, TestTurnDiffAndApply
-  (integration). Whether the overlay ones are a real root-mode bug is not
-  settled.
+- Do not run the tests as root. Root ignores the unreadable and read-only
+  folders the tests set up, including the ones `cmd/agentbus`'s wall
+  stand-in uses to fake the sandbox self-check, so as root every Copy turn
+  is refused ("srt ran, but a write outside its wall was not refused") and
+  about 40 integration tests fail, plus 6 unit tests. None of that is a
+  product bug.
+- Where an ordinary user may create a user namespace, the runner moves into
+  one and uses overlay copies, which do not support "Update from your
+  folder"; 9 `cmd/agentbus` integration tests then fail. CI's Ubuntu 24.04
+  restricts user namespaces, so to match CI run with `AGENTBUS_USERNS=off`.
+- Unset `NODE_OPTIONS` before testing: TestAgentbusIsTheWallsStarter fails
+  when the shell exports it.
+- TestIsolatedFolderNotInCommitRefused and TestIsolatedSymlinkOutRefused
+  fail here as any user at upstream `dc89b20`: a refused git-isolated turn
+  leaves an empty `.isolation/` folder in the copies folder.
 - `isolation` TestCopyOfACloneHasItsOwnRepo and TestOverlayOfACloneHasItsOwnRepo
   assume `git config init.defaultBranch main`; on a machine defaulting to
   `master` they fail with "unknown revision origin/main".
